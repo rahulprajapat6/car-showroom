@@ -6,7 +6,7 @@ import type { Car } from "@/lib/cars";
 export default function HomePage() {
   const [cars, setCars] = useState<Car[]>([]);
   const [category, setCategory] = useState("All");
-  const [selectedCar, setSelectedCar] = useState<Car | null>(null);
+  const [selectedCarId, setSelectedCarId] = useState("");
   const [form, setForm] = useState({ customerName: "", phone: "", preferredDate: "" });
   const [statusMsg, setStatusMsg] = useState("");
   const [loading, setLoading] = useState(true);
@@ -16,21 +16,31 @@ export default function HomePage() {
     fetch(`/api/cars?category=${encodeURIComponent(category)}`)
       .then((res) => res.json())
       .then((data) => {
-        setCars(data.cars || []);
+        const list = data.cars || [];
+        setCars(list);
+        if (!selectedCarId && list.length > 0) {
+          setSelectedCarId(list[0].id);
+        }
         setLoading(false);
       })
       .catch(() => setLoading(false));
   }, [category]);
 
+  function handleSelectForBooking(carId: string) {
+    setSelectedCarId(carId);
+    setStatusMsg("");
+    document.getElementById("test-drive-section")?.scrollIntoView({ behavior: "smooth" });
+  }
+
   async function handleBook(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedCar) return;
+    if (!selectedCarId) return;
     setStatusMsg("Booking...");
 
     const res = await fetch("/api/test-drive", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...form, carId: selectedCar.id }),
+      body: JSON.stringify({ ...form, carId: selectedCarId }),
     });
     const data = await res.json();
 
@@ -55,7 +65,8 @@ export default function HomePage() {
             AutoVault Showroom
           </h1>
           <p className="mt-2 text-zinc-400">
-            Browse cars or connect Claude directly to <code className="rounded bg-zinc-900 px-2 py-0.5 text-amber-300">/api/mcp</code>
+            Browse cars or connect Claude directly to{" "}
+            <code className="rounded bg-zinc-900 px-2 py-0.5 text-amber-300">/api/mcp</code>
           </p>
         </div>
 
@@ -102,16 +113,15 @@ export default function HomePage() {
                 </div>
                 <p className="mt-2 flex-1 text-sm text-zinc-400">{car.description}</p>
                 <div className="mt-4 flex items-center justify-between border-t border-zinc-800 pt-4 text-xs text-zinc-300">
-                  <span>{car.fuel} • {car.transmission}</span>
+                  <span>
+                    {car.fuel} • {car.transmission}
+                  </span>
                   <span>{car.mileage}</span>
                 </div>
                 <div className="mt-4 flex items-center justify-between">
                   <span className="text-lg font-bold text-white">{car.priceLabel}</span>
                   <button
-                    onClick={() => {
-                      setSelectedCar(car);
-                      setStatusMsg("");
-                    }}
+                    onClick={() => handleSelectForBooking(car.id)}
                     className="rounded-lg bg-amber-400 px-3 py-1.5 text-sm font-semibold text-black hover:bg-amber-300"
                   >
                     Book Test Drive
@@ -123,59 +133,96 @@ export default function HomePage() {
         </section>
       )}
 
-      {selectedCar && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-950 p-6">
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-xl font-bold text-white">
-                Book {selectedCar.brand} {selectedCar.name}
-              </h3>
-              <button
-                onClick={() => setSelectedCar(null)}
-                className="text-zinc-400 hover:text-white"
-              >
-                ✕
-              </button>
-            </div>
-            <form onSubmit={handleBook} className="space-y-4">
-              <input
-                type="text"
-                required
-                placeholder="Full Name"
-                value={form.customerName}
-                onChange={(e) => setForm({ ...form, customerName: e.target.value })}
-                className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
-              />
-              <input
-                type="tel"
-                required
-                placeholder="Phone Number"
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
-              />
-              <input
-                type="date"
-                required
-                value={form.preferredDate}
-                onChange={(e) => setForm({ ...form, preferredDate: e.target.value })}
-                className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
-              />
-              <button
-                type="submit"
-                className="w-full rounded-lg bg-amber-400 py-2 font-semibold text-black hover:bg-amber-300"
-              >
-                Confirm Test Drive
-              </button>
-            </form>
-            {statusMsg && (
-              <p className="mt-4 rounded-lg bg-zinc-900 p-3 text-sm text-amber-300">
-                {statusMsg}
-              </p>
-            )}
-          </div>
+      <section
+        id="test-drive-section"
+        className="mt-16 rounded-2xl border border-zinc-800 bg-zinc-950 p-6 md:p-8"
+      >
+        <div className="mb-6">
+          <span className="text-xs font-semibold uppercase tracking-widest text-amber-400">
+            Schedule a Visit
+          </span>
+          <h2 className="mt-1 text-2xl font-bold text-white">Book a Test Drive</h2>
+          <p className="mt-1 text-sm text-zinc-400">
+            Select a vehicle and pick your preferred date.
+          </p>
         </div>
-      )}
+
+        <form onSubmit={handleBook} className="grid gap-4 md:grid-cols-2">
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+              Select Car
+            </label>
+            <select
+              required
+              value={selectedCarId}
+              onChange={(e) => setSelectedCarId(e.target.value)}
+              className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-sm text-white"
+            >
+              {cars.map((car) => (
+                <option key={car.id} value={car.id}>
+                  {car.brand} {car.name} — {car.priceLabel}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+              Full Name
+            </label>
+            <input
+              type="text"
+              required
+              placeholder="Enter your name"
+              value={form.customerName}
+              onChange={(e) => setForm({ ...form, customerName: e.target.value })}
+              className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-sm text-white"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+              Phone Number
+            </label>
+            <input
+              type="tel"
+              required
+              placeholder="+91 98765 43210"
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-sm text-white"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+              Preferred Date
+            </label>
+            <input
+              type="date"
+              required
+              value={form.preferredDate}
+              onChange={(e) => setForm({ ...form, preferredDate: e.target.value })}
+              className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-sm text-white"
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <button
+              type="submit"
+              className="w-full rounded-lg bg-amber-400 px-6 py-2.5 text-sm font-semibold text-black hover:bg-amber-300 md:w-auto"
+            >
+              Confirm Test Drive
+            </button>
+          </div>
+        </form>
+
+        {statusMsg && (
+          <p className="mt-4 rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-sm text-amber-300">
+            {statusMsg}
+          </p>
+        )}
+      </section>
     </main>
   );
 }
