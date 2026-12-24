@@ -102,4 +102,9 @@ export interface Booking {
   createdAt: string;
 }
 
-export const bookings: Booking[] = [];
+const globalForBookings = globalThis as unknown as {
+  showroomBookings?: Booking[];
+};
+
+export const bookings: Booking[] =
+  globalForBookings.showroomBookings ?? (globalForBookings.showroomBookings = []);

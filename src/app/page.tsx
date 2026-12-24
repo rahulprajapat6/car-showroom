@@ -1,15 +1,27 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import type { Car } from "@/lib/cars";
+import { useState, useEffect, useCallback } from "react";
+import type { Car, Booking } from "@/lib/cars";
 
 export default function HomePage() {
   const [cars, setCars] = useState<Car[]>([]);
+  const [bookingsList, setBookingsList] = useState<Booking[]>([]);
   const [category, setCategory] = useState("All");
   const [selectedCarId, setSelectedCarId] = useState("");
   const [form, setForm] = useState({ customerName: "", phone: "", preferredDate: "" });
   const [statusMsg, setStatusMsg] = useState("");
   const [loading, setLoading] = useState(true);
+
+  const fetchBookings = useCallback(async () => {
+    try {
+      const res = await fetch("/api/test-drive", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      setBookingsList(data.bookings || []);
+    } catch {
+      // ignore transient network error
+    }
+  }, []);
 
   useEffect(() => {
     setLoading(true);
@@ -24,7 +36,13 @@ export default function HomePage() {
         setLoading(false);
       })
       .catch(() => setLoading(false));
-  }, [category]);
+  }, [category, selectedCarId]);
+
+  useEffect(() => {
+    fetchBookings();
+    const interval = setInterval(fetchBookings, 3000);
+    return () => clearInterval(interval);
+  }, [fetchBookings]);
 
   function handleSelectForBooking(carId: string) {
     setSelectedCarId(carId);
@@ -47,6 +65,7 @@ export default function HomePage() {
     if (res.ok) {
       setStatusMsg(`${data.message} (ID: ${data.booking.bookingId})`);
       setForm({ customerName: "", phone: "", preferredDate: "" });
+      fetchBookings();
     } else {
       setStatusMsg(data.error || "Booking failed.");
     }
@@ -221,6 +240,54 @@ export default function HomePage() {
           <p className="mt-4 rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-sm text-amber-300">
             {statusMsg}
           </p>
+        )}
+      </section>
+
+      <section className="mt-10 rounded-2xl border border-zinc-800 bg-zinc-950 p-6 md:p-8">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-bold text-white">Live Test Drive Bookings</h2>
+            <p className="text-sm text-zinc-400">
+              Auto-updates every 3 seconds when you or Claude adds a booking.
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-400">
+            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+            Live ({bookingsList.length})
+          </span>
+        </div>
+
+        {bookingsList.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-zinc-800 p-6 text-center text-sm text-zinc-400">
+            No bookings yet. Book above or ask Claude to schedule a test drive.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-zinc-800 text-xs uppercase text-zinc-400">
+                <tr>
+                  <th className="py-3 pr-4">Booking ID</th>
+                  <th className="py-3 pr-4">Car</th>
+                  <th className="py-3 pr-4">Customer</th>
+                  <th className="py-3 pr-4">Phone</th>
+                  <th className="py-3">Preferred Date</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-800/70">
+                {bookingsList.map((b) => (
+                  <tr key={b.bookingId} className="text-zinc-200">
+                    <td className="py-3 pr-4 font-mono text-xs text-amber-300">
+                      {b.bookingId}
+                    </td>
+                    <td className="py-3 pr-4 font-medium text-white">{b.carName}</td>
+                    <td className="py-3 pr-4">{b.customerName}</td>
+                    <td className="py-3 pr-4">{b.phone}</td>
+                    <td className="py-3">{b.preferredDate}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </main>
